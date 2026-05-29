@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ペット給餌・お世話ログ</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  :root {
+    --ochre: #c08a3e;
+    --ochre-dark: #8a5e22;
+    --cream: #fff5e0;
+    --cream-deep: #ffe9c2;
+    --paw: #6b4423;
+  }
+  body {
+    background:
+      radial-gradient(circle at 10% 10%, #fff7e6 0%, transparent 40%),
+      radial-gradient(circle at 90% 80%, #ffe2b0 0%, transparent 50%),
+      #fff8ea;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+    color: #3a2e1c;
+  }
+  .hero {
+    background: linear-gradient(135deg, var(--ochre-dark) 0%, var(--ochre) 60%, #f0bd6c 100%);
+    color: #fff8ea;
+  }
+  .card { background: #fffaf0; border: 2px solid #f3deb7; }
+  .btn-primary {
+    background: var(--ochre);
+    color: #fff8ea;
+  }
+  .btn-primary:hover { background: var(--ochre-dark); }
+  .btn-soft {
+    background: var(--cream);
+    color: var(--ochre-dark);
+    border: 2px solid var(--cream-deep);
+  }
+  .btn-soft:hover { background: var(--cream-deep); }
+  .pet-chip {
+    border: 2px solid #e6d3a8;
+    background: #fffdf6;
+  }
+  .pet-chip.active {
+    background: var(--ochre);
+    color: #fff8ea;
+    border-color: var(--ochre-dark);
+  }
+  input, select {
+    border: 2px solid #e6d3a8;
+    background: #fffdf6;
+  }
+  input:focus, select:focus { outline: none; border-color: var(--ochre); }
+  .bar {
+    background: linear-gradient(180deg, var(--ochre) 0%, var(--ochre-dark) 100%);
+    border-radius: 6px 6px 0 0;
+  }
+  .stat-card {
+    background: linear-gradient(135deg, #fff5e0 0%, #ffe9c2 100%);
+    border: 2px solid #f0bd6c;
+  }
+  .toast {
+    position: fixed; bottom: 24px; left: 50%;
+    transform: translateX(-50%);
+    background: var(--ochre-dark);
+    color: #fff8ea;
+    padding: 12px 24px;
+    border-radius: 999px;
+    opacity: 0; transition: opacity .3s;
+    z-index: 50;
+    box-shadow: 0 10px 30px rgba(0,0,0,.2);
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body class="min-h-screen">
+
+  <header class="hero shadow-xl">
+    <div class="max-w-5xl mx-auto px-6 py-10 md:py-14">
+      <div class="flex items-center gap-5">
+        <div class="text-6xl md:text-7xl" aria-hidden="true">🐾</div>
+        <div>
+          <h1 class="text-2xl md:text-4xl font-bold">ペット給餌・お世話ログ</h1>
+          <p class="mt-2 text-sm md:text-base text-amber-50/95">毎日の給餌・トイレ・散歩を記録、直近7日をひと目で</p>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 md:px-6 py-8 space-y-6">
+
+    <!-- ペット管理 -->
+    <section class="card rounded-2xl shadow-md p-5 md:p-6">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-lg font-bold flex items-center gap-2">
+          <span aria-hidden="true">🏠</span><span>ペット (最大 3 匹)</span>
+        </h2>
+        <span id="petCount" class="text-xs font-semibold px-3 py-1 rounded-full bg-amber-100 text-amber-800">0/3</span>
+      </div>
+      <div id="petList" class="flex flex-wrap gap-2 mb-4" role="radiogroup" aria-label="ペット選択"></div>
+
+      <div id="addPetForm" class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+        <div>
+          <label for="newPetName" class="block text-xs font-semibold mb-1">ペット名</label>
+          <input id="newPetName" type="text" class="w-full rounded-lg p-2.5 text-sm" placeholder="例: モカ" />
+        </div>
+        <div>
+          <label for="newPetIcon" class="block text-xs font-semibold mb-1">アイコン</label>
+          <select id="newPetIcon" class="w-full rounded-lg p-2.5 text-sm">
+            <option value="🐕">🐕 犬</option>
+            <option value="🐈">🐈 猫</option>
+            <option value="🐇">🐇 うさぎ</option>
+            <option value="🐦">🐦 鳥</option>
+            <option value="🐾">🐾 その他</option>
+          </select>
+        </div>
+        <button id="addPetBtn" class="btn-primary px-4 py-2.5 rounded-lg font-bold text-sm" aria-label="ペットを追加">＋ ペット追加</button>
+      </div>
+    </section>
+
+    <!-- 記録入力 -->
+    <section class="card rounded-2xl shadow-md p-5 md:p-6">
+      <h2 class="text-lg font-bold mb-4 flex items-center gap-2">
+        <span aria-hidden="true">📝</span><span>今日の記録</span>
+      </h2>
+      <div id="noPetWarning" class="text-sm text-amber-700 bg-amber-50 border-2 border-amber-200 rounded-lg p-3 hidden">
+        <span aria-hidden="true">💡</span> 先にペットを登録してください。
+      </div>
+      <div id="logForm" class="grid grid-cols-2 md:grid-cols-3 gap-3">
+        <div>
+          <label for="logDate" class="block text-xs font-semibold mb-1">日付</label>
+          <input id="logDate" type="date" class="w-full rounded-lg p-2.5 text-sm" aria-label="記録日" />
+        </div>
+        <div>
+          <label for="logTime" class="block text-xs font-semibold mb-1">時刻</label>
+          <input id="logTime" type="time" class="w-full rounded-lg p-2.5 text-sm" aria-label="給餌時刻" />
+        </div>
+        <div>
+          <label for="logFood" class="block text-xs font-semibold mb-1">餌の種類</label>
+          <input id="logFood" type="text" class="w-full rounded-lg p-2.5 text-sm" placeholder="ドライフード" />
+        </div>
+        <div>
+          <label for="logAmount" class="block text-xs font-semibold mb-1">量 (g)</label>
+          <input id="logAmount" type="number" min="0" step="1" class="w-full rounded-lg p-2.5 text-sm" placeholder="50" />
+        </div>
+        <div>
+          <label for="logToilet" class="block text-xs font-semibold mb-1">トイレ回数</label>
+          <input id="logToilet" type="number" min="0" step="1" class="w-full rounded-lg p-2.5 text-sm" placeholder="2" />
+        </div>
+        <div>
+          <label for="logWalk" class="block text-xs font-semibold mb-1">散歩 (分)</label>
+          <input id="logWalk" type="number" min="0" step="1" class="w-full rounded-lg p-2.5 text-sm" placeholder="30" />
+        </div>
+        <div class="col-span-2 md:col-span-3">
+          <button id="saveLogBtn" class="btn-primary w-full md:w-auto px-6 py-3 rounded-lg font-bold shadow-md" aria-label="記録を保存">💾 記録を保存</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 今日のサマリ -->
+    <section class="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div class="stat-card rounded-xl p-4 text-center shadow-sm">
+        <div class="text-3xl" aria-hidden="true">🍽️</div>
+        <div class="text-xs text-amber-900 mt-1 font-semibold">今日の給餌</div>
+        <div id="stFeeds" class="text-2xl font-bold text-amber-900">0</div>
+      </div>
+      <div class="stat-card rounded-xl p-4 text-center shadow-sm">
+        <div class="text-3xl" aria-hidden="true">⚖️</div>
+        <div class="text-xs text-amber-900 mt-1 font-semibold">今日の総量</div>
+        <div id="stAmount" class="text-2xl font-bold text-amber-900">0<span class="text-sm">g</span></div>
+      </div>
+      <div class="stat-card rounded-xl p-4 text-center shadow-sm">
+        <div class="text-3xl" aria-hidden="true">🚽</div>
+        <div class="text-xs text-amber-900 mt-1 font-semibold">トイレ計</div>
+        <div id="stToilet" class="text-2xl font-bold text-amber-900">0</div>
+      </div>
+      <div class="stat-card rounded-xl p-4 text-center shadow-sm">
+        <div class="text-3xl" aria-hidden="true">🚶</div>
+        <div class="text-xs text-amber-900 mt-1 font-semibold">散歩 (分)</div>
+        <div id="stWalk" class="text-2xl font-bold text-amber-900">0</div>
+      </div>
+    </section>
+
+    <!-- 7日グラフ -->
+    <section class="card rounded-2xl shadow-md p-5 md:p-6">
+      <h2 class="text-lg font-bold mb-4 flex items-center gap-2">
+        <span aria-hidden="true">📊</span><span>直近 7 日の給餌量 (g)</span>
+      </h2>
+      <div id="chart" class="flex items-end justify-around h-48 gap-2"></div>
+    </section>
+
+    <!-- 履歴 -->
+    <section class="card rounded-2xl shadow-md p-5 md:p-6">
+      <h2 class="text-lg font-bold mb-4 flex items-center gap-2">
+        <span aria-hidden="true">📚</span><span>記録履歴</span>
+      </h2>
+      <div id="logList" class="space-y-2"></div>
+      <p id="emptyLog" class="text-sm text-slate-500 text-center py-6">
+        <span aria-hidden="true">💡</span> まだ記録がありません。
+      </p>
+    </section>
+
+  </main>
+
+  <footer class="text-center text-xs text-amber-900/70 py-8">🐾 ペット記録 — ローカル保存</footer>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+const KEY = 'app-factory-pet-feeding-log-v1';
+let state = { pets: [], currentPet: null, logs: [] };
+
+function load() {
+  try { const r = localStorage.getItem(KEY); if (r) state = Object.assign(state, JSON.parse(r)); } catch(e){}
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+
+function todayISO() {
+  const d = new Date();
+  return new Date(d - d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+}
+function nowHHMM() {
+  const d = new Date();
+  return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 1800);
+}
+
+function renderPets() {
+  const list = document.getElementById('petList');
+  document.getElementById('petCount').textContent = `${state.pets.length}/3`;
+  if (state.pets.length === 0) {
+    list.innerHTML = '<p class="text-sm text-slate-500"><span aria-hidden="true">💡</span> 「ペット追加」からはじめましょう</p>';
+    document.getElementById('addPetBtn').disabled = false;
+    document.getElementById('addPetBtn').classList.remove('opacity-50');
+    document.getElementById('noPetWarning').classList.remove('hidden');
+    document.getElementById('logForm').classList.add('hidden');
+    return;
+  }
+  document.getElementById('noPetWarning').classList.add('hidden');
+  document.getElementById('logForm').classList.remove('hidden');
+
+  list.innerHTML = state.pets.map(p => `
+    <div class="pet-chip ${state.currentPet===p.id?'active':''} rounded-xl px-4 py-2.5 flex items-center gap-2 cursor-pointer" data-id="${p.id}" role="radio" aria-checked="${state.currentPet===p.id}" tabindex="0">
+      <span class="text-2xl" aria-hidden="true">${p.icon}</span>
+      <span class="font-semibold">${escapeHtml(p.name)}</span>
+      <button class="text-xs px-2 py-0.5 rounded bg-red-100 text-red-700 hover:bg-red-200 ml-1" data-del="${p.id}" aria-label="${escapeHtml(p.name)}を削除">×</button>
+    </div>
+  `).join('');
+
+  list.querySelectorAll('.pet-chip').forEach(el => {
+    el.addEventListener('click', e => {
+      if (e.target.dataset.del) return;
+      state.currentPet = el.dataset.id; save(); renderPets(); renderStats(); renderChart(); renderLogs();
+    });
+  });
+  list.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', e => {
+    e.stopPropagation();
+    const id = b.dataset.del;
+    if (!confirm('このペットと関連記録を削除しますか？')) return;
+    state.pets = state.pets.filter(p => p.id !== id);
+    state.logs = state.logs.filter(l => l.petId !== id);
+    if (state.currentPet === id) state.currentPet = state.pets[0]?.id || null;
+    save(); renderPets(); renderStats(); renderChart(); renderLogs();
+    showToast('🗑️ 削除しました');
+  }));
+
+  const addBtn = document.getElementById('addPetBtn');
+  if (state.pets.length >= 3) {
+    addBtn.disabled = true; addBtn.classList.add('opacity-50','cursor-not-allowed');
+  } else {
+    addBtn.disabled = false; addBtn.classList.remove('opacity-50','cursor-not-allowed');
+  }
+}
+
+function addPet() {
+  if (state.pets.length >= 3) { showToast('⚠️ 最大3匹まで'); return; }
+  const name = document.getElementById('newPetName').value.trim();
+  const icon = document.getElementById('newPetIcon').value;
+  if (!name) { showToast('⚠️ ペット名を入力'); return; }
+  const id = 'p' + Date.now();
+  state.pets.push({ id, name, icon });
+  if (!state.currentPet) state.currentPet = id;
+  save();
+  document.getElementById('newPetName').value = '';
+  renderPets(); renderStats(); renderChart(); renderLogs();
+  showToast('🐾 追加しました');
+}
+
+function saveLog() {
+  if (!state.currentPet) { showToast('⚠️ ペットを選択'); return; }
+  const date = document.getElementById('logDate').value || todayISO();
+  const time = document.getElementById('logTime').value || nowHHMM();
+  const food = document.getElementById('logFood').value.trim();
+  const amount = +document.getElementById('logAmount').value || 0;
+  const toilet = +document.getElementById('logToilet').value || 0;
+  const walk = +document.getElementById('logWalk').value || 0;
+  if (!food && amount===0 && toilet===0 && walk===0) {
+    showToast('⚠️ いずれか入力してください'); return;
+  }
+  state.logs.unshift({ id: Date.now(), petId: state.currentPet, date, time, food, amount, toilet, walk });
+  save();
+  document.getElementById('logFood').value='';
+  document.getElementById('logAmount').value='';
+  document.getElementById('logToilet').value='';
+  document.getElementById('logWalk').value='';
+  renderStats(); renderChart(); renderLogs();
+  showToast('💾 記録しました');
+}
+
+function petLogs() {
+  return state.logs.filter(l => l.petId === state.currentPet);
+}
+
+function renderStats() {
+  const today = todayISO();
+  const logs = petLogs().filter(l => l.date === today);
+  document.getElementById('stFeeds').textContent = logs.length;
+  document.getElementById('stAmount').innerHTML = logs.reduce((s,l)=>s+(+l.amount||0),0) + '<span class="text-sm">g</span>';
+  document.getElementById('stToilet').textContent = logs.reduce((s,l)=>s+(+l.toilet||0),0);
+  document.getElementById('stWalk').textContent = logs.reduce((s,l)=>s+(+l.walk||0),0);
+}
+
+function renderChart() {
+  const chart = document.getElementById('chart');
+  const days = [];
+  const now = new Date();
+  for (let i=6; i>=0; i--) {
+    const d = new Date(now); d.setDate(d.getDate()-i);
+    const iso = new Date(d - d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+    days.push({ iso, label: `${d.getMonth()+1}/${d.getDate()}` });
+  }
+  const logs = petLogs();
+  const sums = days.map(d => logs.filter(l => l.date === d.iso).reduce((s,l)=>s+(+l.amount||0),0));
+  const max = Math.max(1, ...sums);
+  chart.innerHTML = days.map((d,i) => {
+    const h = sums[i] === 0 ? 4 : Math.max(8, Math.round(sums[i]/max * 160));
+    return `
+      <div class="flex flex-col items-center flex-1">
+        <div class="text-xs font-bold text-amber-900 mb-1">${sums[i]||''}</div>
+        <div class="bar w-full" style="height:${h}px" title="${d.label}: ${sums[i]}g" aria-label="${d.label} ${sums[i]}グラム"></div>
+        <div class="text-xs text-amber-900/80 mt-1">${d.label}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderLogs() {
+  const list = document.getElementById('logList');
+  const empty = document.getElementById('emptyLog');
+  const logs = petLogs().slice(0, 30);
+  if (logs.length === 0) { list.innerHTML=''; empty.style.display='block'; return; }
+  empty.style.display='none';
+  list.innerHTML = logs.map(l => {
+    const pet = state.pets.find(p => p.id === l.petId);
+    return `
+      <div class="border-2 border-amber-100 rounded-xl p-3 flex items-center gap-3 flex-wrap hover:border-amber-300 transition">
+        <span class="text-2xl" aria-hidden="true">${pet?.icon || '🐾'}</span>
+        <div class="text-sm">
+          <div class="font-bold text-amber-900">${l.date} ${l.time}</div>
+          <div class="text-amber-800/80">${escapeHtml(l.food||'(餌未記入)')} ${l.amount?'/ '+l.amount+'g':''} ${l.toilet?'/ トイレ'+l.toilet:''} ${l.walk?'/ 散歩'+l.walk+'分':''}</div>
+        </div>
+        <button class="ml-auto text-xs px-3 py-1.5 rounded-lg border-2 border-red-200 text-red-600 hover:bg-red-50" data-del="${l.id}" aria-label="削除">削除</button>
+      </div>
+    `;
+  }).join('');
+  list.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => {
+    const id = +b.dataset.del;
+    state.logs = state.logs.filter(x => x.id !== id);
+    save(); renderStats(); renderChart(); renderLogs();
+    showToast('🗑️ 削除しました');
+  }));
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// init
+load();
+document.getElementById('logDate').value = todayISO();
+document.getElementById('logTime').value = nowHHMM();
+document.getElementById('addPetBtn').addEventListener('click', addPet);
+document.getElementById('saveLogBtn').addEventListener('click', saveLog);
+renderPets(); renderStats(); renderChart(); renderLogs();
+</script>
+</body>
+</html>
